@@ -4544,6 +4544,23 @@ window.openPdfPreview = async function(url, studentName, studentSchool) {
     }
   }
 
+  // [2026-12-03] 보안: 생기부 PDF는 공개 주소 대신 10분짜리 서명 주소로 연다 (보관함 비공개 전환 대비, 선생님·관리자 권한으로만 발급)
+  if (!isSupabaseFile) {
+    const whKey = '/storage/v1/object/public/sci_student_records/';
+    const whIdx = String(url).indexOf(whKey);
+    if (whIdx >= 0) {
+      try { sFileName = decodeURIComponent(String(url).slice(whIdx + whKey.length).split('?')[0]); } catch (e) { sFileName = ''; }
+      if (sFileName) isSupabaseFile = true;
+    }
+  }
+  if (isSupabaseFile && sFileName && window.supabaseClient) {
+    try {
+      const { data: whSigned, error: whSignErr } = await window.supabaseClient.storage.from('sci_student_records').createSignedUrl(sFileName, 600);
+      if (!whSignErr && whSigned && whSigned.signedUrl) fullUrl = whSigned.signedUrl;
+      else console.warn('생기부 서명 주소 발급 실패:', whSignErr);
+    } catch (e) { console.warn('생기부 서명 주소 발급 오류:', e); }
+  }
+
   const modal = document.getElementById('modal-pdf-preview');
   const container = document.getElementById('pdf-preview-container');
   const title = document.getElementById('pdf-preview-modal-title');
